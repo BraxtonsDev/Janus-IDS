@@ -55,7 +55,7 @@ with open(eveLogPath, "r") as f, open("network_alerts.jsonl", "a") as output:
                 # Blocked Domain
                 domain = dataInfo.get("rrname", "").lower().rstrip(".")
 
-                if domain in BLOCKED_DOMAINS:
+                if any(domain == d or domain.endswith("." + d) for d in BLOCKED_DOMAINS):
                     alerts.append({
                         "alert_type": "DNS Query to a blocked domain",
                         "severity": 1,

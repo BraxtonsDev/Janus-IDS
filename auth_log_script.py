@@ -32,17 +32,22 @@ with open("/var/log/auth.log", "r") as file:
         svrType = None
         msg = None
 
+        #rsyslog collapses identical lines (e.g. vsftpd, which logs no PID) into "message repeated N times"
+        repeated = re.search(r"message repeated (\d+) times", line)
+        count = int(repeated.group(1)) if repeated else 1
+
         #check for repeated general failed logins
         login_ip = None
 
-        if "failed" in line.lower() or "authentication failure" in line.lower():
+        #sshd logs a PAM failure line next to each "Failed password" line, so only count the latter for sshd
+        if "failed" in line.lower() or ("authentication failure" in line.lower() and "sshd" not in line.lower()):
             login_ip = re.search(r"from (\S+)", line) or re.search(r"rhost=(\S+)", line)
 
         if login_ip:
             srcIP = login_ip.group(1)
             now = time.time()
 
-            failed_attempts[srcIP].append(now)
+            failed_attempts[srcIP].extend([now] * count)
 
             #remove failed login attempts older than 60 seconds
             while failed_attempts[srcIP] and now - failed_attempts[srcIP][0] > 60:
@@ -67,7 +72,7 @@ with open("/var/log/auth.log", "r") as file:
             srcIP = ssh_ip.group(1)
             now = time.time()
 
-            ssh_attempts[srcIP].append(now)
+            ssh_attempts[srcIP].extend([now] * count)
 
             #remove SSH attempts older than 60 seconds
             while ssh_attempts[srcIP] and now - ssh_attempts[srcIP][0] > 60:
@@ -91,7 +96,7 @@ with open("/var/log/auth.log", "r") as file:
             srcIP = ftp_ip.group(1)
             now = time.time()
 
-            ftp_attempts[srcIP].append(now)
+            ftp_attempts[srcIP].extend([now] * count)
 
             #remove FTP attempts older than 60 seconds
             while ftp_attempts[srcIP] and now - ftp_attempts[srcIP][0] > 60:
